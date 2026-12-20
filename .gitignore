@@ -12,3 +12,17 @@ _build
 
 # Cloudflare Wrangler local state
 .wrangler/
+
+# Local Apple signing material and device records
+*.p12
+*.pfx
+*.cer
+*.mobileprovision
+*.provisionprofile
+*.p8
+*.key
+*.pem
+*.mobiledevicepairing
+*.ipa
+*.xcuserstate
+xcuserdata/
