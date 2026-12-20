@@ -548,7 +548,7 @@
 				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Quill/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Quill;
+				INFOPLIST_KEY_CFBundleDisplayName = "v0id.sign";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2024 Samara M";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -612,7 +612,7 @@
 				GCC_PREPROCESSOR_DEFINITIONS = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Quill/Resources/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Quill;
+				INFOPLIST_KEY_CFBundleDisplayName = "v0id.sign";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2024 Samara M";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -665,7 +665,7 @@
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = QuillWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Quill;
+				INFOPLIST_KEY_CFBundleDisplayName = "v0id.sign";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -700,7 +700,7 @@
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = QuillWidgets/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Quill;
+				INFOPLIST_KEY_CFBundleDisplayName = "v0id.sign";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -732,7 +732,7 @@
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = QuillShare/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Quill;
+				INFOPLIST_KEY_CFBundleDisplayName = "v0id.sign";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -766,7 +766,7 @@
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = QuillShare/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Quill;
+				INFOPLIST_KEY_CFBundleDisplayName = "v0id.sign";
 				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

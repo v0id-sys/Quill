@@ -84,6 +84,12 @@ final class GrandSlamLookup {
 		self.anisette = anisette
 	}
 
+	func tryAlternateProvider() -> Bool {
+		guard anisette.tryAlternateServer() else { return false }
+		_endpoints = nil
+		return true
+	}
+
 	static func session() -> URLSession {
 		let configuration = URLSessionConfiguration.ephemeral
 		configuration.httpShouldUsePipelining = false
@@ -183,7 +189,14 @@ final class GrandSlamClient {
 	private func _authenticate(username: String, password: String, code: VerificationCodeProvider, isRetry: Bool) async throws -> GrandSlamLogin {
 		var srp = SRPClient()
 		let protocols = ["s2k", "s2k_fo"]
-		let start = try await _operation("init", username: username, parameters: ["ps": protocols, "A2k": srp.publicKey])
+		let start: [String: Any]
+		do {
+			start = try await _operation("init", username: username, parameters: ["ps": protocols, "A2k": srp.publicKey])
+		} catch GrandSlamError.unavailable(let status) where status == 503 && !isRetry {
+			guard _lookup.tryAlternateProvider() else { throw GrandSlamError.unavailable(status) }
+			DevLog.shared.log(.warning, "Apple ID init: retrying alternate helper after HTTP 503", category: "AppleID")
+			start = try await _operation("init", username: username, parameters: ["ps": protocols, "A2k": srp.publicKey])
+		}
 		guard
 			let selected = start["sp"] as? String,
 			let cookie = start["c"] as? String,

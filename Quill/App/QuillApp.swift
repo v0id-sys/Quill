@@ -87,7 +87,7 @@ struct QuillApp: App {
 					}
 					UserDefaults.standard.set(true, forKey: "Feather.migratedCornflowerTint")
 				}
-				UIApplication.topViewController()?.view.window?.tintColor = UIColor(Color(hex: UserDefaults.standard.string(forKey: "Feather.userTintColor") ?? "#5B85F0"))
+				UIApplication.topViewController()?.view.window?.tintColor = UIColor(Color(hex: UserDefaults.standard.string(forKey: "Feather.userTintColor") ?? "#AB64F9"))
 				UIApplication.topViewController()?.view.window?.tintAdjustmentMode = .normal
 				_offerCrashLogsIfNeeded()
 				LiveProgressActivity.shared.start()
@@ -224,16 +224,9 @@ struct QuillApp: App {
 				return
 			}
 			if url.host == "export-certificate" {
-				guard
-					let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-				else {
-					return
-				}
-
-				let queryItems = components.queryItems?.reduce(into: [String: String]()) { $0[$1.name.lowercased()] = $1.value } ?? [:]
-				guard let callbackTemplate = queryItems["callback_template"]?.removingPercentEncoding else { return }
-
-				FR.exportCertificateAndOpenUrl(using: callbackTemplate)
+				// Never serialize a signing private key into a caller-supplied URL.
+				UIAlertController.showAlertWithOk(title: "Export certificate", message: "Open Settings → Certificates, select your certificate and use the private file export buttons.")
+				return
 			}
 			if let fullPath = url.validatedScheme(after: "/source/") {
 				UIAlertController.showAlertWithCancel(
@@ -312,7 +305,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
 		_createPipeline()
 		_createDocumentsDirectories()
 		ResetView.clearWorkCache()
-		_addDefaultCertificates()
+		// This fork deliberately does not bundle or auto-import shared signing identities.
 		return true
 	}
 

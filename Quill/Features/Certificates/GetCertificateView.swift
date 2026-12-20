@@ -33,44 +33,26 @@ struct GetCertificateView: View {
 		NBNavigationView(.localized("Get a Certificate"), displayMode: .inline) {
 			Form {
 				Section {
-					VStack(spacing: 10) {
-						Image("Cert")
-							.resizable()
-							.scaledToFit()
-							.frame(width: 72, height: 72)
-						Text("Quill signs apps with your own certificate. Get one from Apple or a provider below, then import it here.")
-							.font(.subheadline)
-							.foregroundStyle(Color(uiColor: .secondaryLabel))
-							.multilineTextAlignment(.center)
+					VStack(alignment: .leading, spacing: 8) {
+						Text("v0id.sign").font(.system(.largeTitle, design: .monospaced).bold())
+						Text("Developer identity").font(.title3.weight(.semibold))
+						Text("Create a free Apple development certificate on this device, or import one that you already own.")
+							.font(.subheadline).foregroundStyle(.secondary)
 					}
-					.frame(maxWidth: .infinity)
-					.padding(.vertical, 4)
+					.frame(maxWidth: .infinity, alignment: .leading)
+					.padding(.vertical, 8)
 				}
 				.listRowBackground(Color.clear)
-
-				if _providers.contains(where: { $0.official == true }) {
-					NBSection(.localized("Official")) {
-						ForEach(_providers.filter { $0.official == true }) { _row($0) }
-					}
-				}
-
-				NBSection(.localized("Unofficial Providers")) {
-					ForEach(_providers.filter { $0.official != true }) { _row($0) }
-				} footer: {
-					Text("These are independent sellers, not part of Quill. Check their prices and refund policy before you buy.")
-				}
 
 				Section {
 					Button {
 						_certificateCountBeforeImport = Storage.shared.getAllCertificates().count
 						_isImportPresenting = true
 					} label: {
-						Label("Import Certificate", systemImage: "square.and.arrow.down")
+						Label("Set up free signing or import certificate", systemImage: "checkmark.seal")
 					}
-				} header: {
-					Text("Already Have One?")
 				} footer: {
-					Text("You'll need the .p12 file, its password, and the .mobileprovision file.")
+					Text("No v0id subscription or payment. Apple limits free accounts to three installed apps per device, ten App IDs, and seven-day profiles. Signing files can only be issued by Apple or imported from an identity you own.")
 				}
 			}
 			.toolbar {
@@ -82,7 +64,7 @@ struct GetCertificateView: View {
 				}
 			}) {
 				CertificatesAddView()
-					.presentationDetents([.medium])
+					.presentationDetents([.medium, .large])
 			}
 		}
 	}

@@ -1,0 +1,93 @@
+name: Build v0id.sign
+on:
+  workflow_dispatch:
+  push:
+    branches: [v0id-sign]
+permissions:
+  contents: read
+concurrency:
+  group: v0id-sign-build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Apply Zsign patches
+        run: for patch in patches/zsign-*.patch; do git -C Zsign apply "../$patch"; done
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          xcodebuild -version
+      - uses: actions/cache/restore@v4
+        id: dependencies
+        with:
+          path: |
+            ${{ runner.temp }}/Quill
+            ~/Library/Caches/org.swift.swiftpm
+          key: quill-xcode26.3-v2-${{ runner.arch }}-${{ hashFiles('Quill.xcworkspace/xcshareddata/swiftpm/Package.resolved', '.gitmodules') }}
+          restore-keys: quill-xcode26.3-v2-${{ hashFiles('Quill.xcworkspace/xcshareddata/swiftpm/Package.resolved', '.gitmodules') }}
+      - name: Drop cached modules built against an older SDK
+        run: rm -rf "$RUNNER_TEMP/Quill/ModuleCache.noindex" "$RUNNER_TEMP/Quill/SDKStatCaches.noindex" "$RUNNER_TEMP/Quill/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules"
+      - name: Prepare install server assets
+        run: |
+          set -euo pipefail
+          make deps
+          NAME="$(cat deps/commonName.txt)"
+          echo "Bundling the install server certificate for $NAME"
+          if [ "$NAME" != "local.quill.madebynuz.dev" ]; then
+            echo "::error::Expected the local.quill.madebynuz.dev certificate but got $NAME. quill.madebynuz.dev/pack.json couldn't be downloaded."
+            exit 1
+          fi
+      - name: Resolve Swift packages
+        run: |
+          set -o pipefail
+          git config --global http.version HTTP/1.1
+          for attempt in 1 2; do
+            if xcodebuild -resolvePackageDependencies -workspace Quill.xcworkspace -scheme Quill \
+              -derivedDataPath "$RUNNER_TEMP/Quill" 2>&1 | tee "$RUNNER_TEMP/build.log"; then exit 0; fi
+          done
+          exit 1
+      - name: Build iPhone app
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Quill.xcworkspace -scheme Quill -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Quill" \
+            -disableAutomaticPackageResolution -skipPackagePluginValidation CODE_SIGNING_ALLOWED=NO \
+            QUILL_PRODUCT_BUNDLE_IDENTIFIER=dev.madebynuz.dev.feather \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES=YES \
+            COMPILER_INDEX_STORE_ENABLE=NO DEBUG_INFORMATION_FORMAT=dwarf -skipMacroValidation \
+            2>&1 | tee -a "$RUNNER_TEMP/build.log"
+      - name: Package IPA for device signing
+        run: |
+          set -euo pipefail
+          APP="$(find _build -type d -name Quill.app | head -n 1)"
+          test -n "$APP"
+          mkdir -p packages "$RUNNER_TEMP/package/Payload"
+          ditto "$APP" "$RUNNER_TEMP/package/Payload/Quill.app"
+          cp deps/server.crt deps/server.pem deps/commonName.txt "$RUNNER_TEMP/package/Payload/Quill.app/"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName v0id.sign" "$RUNNER_TEMP/package/Payload/Quill.app/Info.plist"
+          lipo "$RUNNER_TEMP/package/Payload/Quill.app/Quill" -verify_arch arm64
+          test ! -e "$RUNNER_TEMP/package/Payload/Quill.app/embedded.mobileprovision"
+          cd "$RUNNER_TEMP/package"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/packages/v0id-sign.ipa" Payload
+          unzip -t "$GITHUB_WORKSPACE/packages/v0id-sign.ipa"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v0id-sign-ipa
+          path: packages/v0id-sign.ipa
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+      - name: Upload failure log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v0id-sign-build-log
+          path: ${{ runner.temp }}/build.log
+          if-no-files-found: ignore

@@ -15,7 +15,7 @@ struct AppleIDSignInView: View {
 	private var _trimmedUDID: String { _udid.trimmingCharacters(in: .whitespacesAndNewlines) }
 
 	private var _canSignIn: Bool {
-		!_isWorking && !_trimmedAppleID.isEmpty && !_password.isEmpty && _trimmedUDID.count >= 24
+		!_isWorking && !_trimmedAppleID.isEmpty && !_password.isEmpty && AppleIDAccount.isValidUDID(_trimmedUDID)
 	}
 
 	var body: some View {
@@ -143,6 +143,7 @@ struct AppleIDSignInView: View {
 				)
 				await MainActor.run {
 					_isWorking = false
+					_password = ""
 					UINotificationFeedbackGenerator().notificationOccurred(.success)
 					onFinish()
 				}
@@ -152,7 +153,7 @@ struct AppleIDSignInView: View {
 					UINotificationFeedbackGenerator().notificationOccurred(.error)
 					UIAlertController.showAlertWithOk(
 						title: .localized("Couldn't Sign In"),
-						message: error.localizedDescription
+						message: error.localizedDescription + "\n\nIf your free account already has a signing identity, import its P12 and profile or continue using your existing signer. v0id.sign will not revoke another certificate automatically."
 					)
 				}
 			}

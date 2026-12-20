@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 final class QuillUpdater: ObservableObject {
 	static let shared = QuillUpdater()
-	static let repository = try! GitHubRepository("NuzProjects/Quill")
+	static let repository = try! GitHubRepository("v0id-sys/Quill")
 
 	enum Phase: Equatable { case idle, checking, downloading, signing, ready, failed(String) }
 
@@ -88,7 +88,7 @@ final class QuillUpdater: ObservableObject {
 		phase = .checking
 		do {
 			let onBeta = receiveBetas
-			let releases = try await GitHubReleases.shared.releases(Self.repository).filter { onBeta || !$0.prerelease }
+			let releases = try await GitHubReleases.shared.releases(Self.repository).filter { (onBeta || !$0.prerelease) && $0.matchingAsset(named: "v0id-sign.ipa") != nil }
 			let newest = releases.sorted { ($0.published_at ?? "") > ($1.published_at ?? "") }.first
 			if newest?.id != latest?.id {
 				withAnimation(.smooth(duration: 0.4)) { latest = newest }
@@ -128,8 +128,8 @@ final class QuillUpdater: ObservableObject {
 			return
 		}
 		// Releases ship Quill.ipa; older ones only have Feather.ipa.
-		guard let asset = release.matchingAsset(named: "Quill.ipa") ?? release.matchingAsset(named: "Feather.ipa") else {
-			_fail(.localized("This release doesn't include Quill.ipa, so it can't be installed from here."))
+		guard let asset = release.matchingAsset(named: "v0id-sign.ipa") else {
+			_fail(.localized("This release doesn't include v0id-sign.ipa, so it can't be installed from here."))
 			return
 		}
 		phase = .downloading

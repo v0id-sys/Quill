@@ -23,7 +23,7 @@ enum AppCompatibility {
 		/// Blocking issues stop signing; the rest can be signed anyway.
 		var isBlocking: Bool {
 			switch self {
-			case .certificateExpired, .certificateRevoked, .appIDLimitReached, .lowStorage: true
+			case .certificateExpired, .certificateRevoked, .lowStorage: true
 			default: false
 			}
 		}
@@ -66,7 +66,7 @@ enum AppCompatibility {
 			case .deviceNotInProfile(let name):
 				return String(format: .localized("This device isn't in %@'s provisioning profile, so iOS will refuse to install the app. Add this device's UDID to the profile, or pick another certificate."), name)
 			case .appIDLimitReached(let next):
-				return String(format: .localized("This Apple ID has used all %ld new App IDs Apple allows per week. The next one frees up %@. Re-signing an app you already signed doesn't count."), AppIDUsage.weeklyLimit, next.formatted(.relative(presentation: .named)))
+				return String(format: .localized("This device estimates that %ld new App IDs have been used. A slot may free up %@. Apple will decide whether a new profile is available; re-signing a registered ID may still work."), AppIDUsage.weeklyLimit, next.formatted(.relative(presentation: .named)))
 			case .appIDLimitClose(let used):
 				return String(format: .localized("This Apple ID has used %ld of %ld new App IDs for this week. Signing this app uses one more."), used, AppIDUsage.weeklyLimit)
 			case .lowStorage(let needed, let free):
@@ -108,7 +108,7 @@ enum AppCompatibility {
 			let name = certificate.nickname ?? .localized("This certificate")
 			if certificate.revoked {
 				result.append(.certificateRevoked(name))
-			} else if let expiration = certificate.expiration {
+			} else if !AppleIDAccount.isAppleID(certificate), let expiration = certificate.expiration {
 				if expiration <= Date() { result.append(.certificateExpired(name)) }
 				else if expiration.timeIntervalSinceNow < 2 * 86400 { result.append(.certificateExpiresSoon(name, expiration)) }
 			}

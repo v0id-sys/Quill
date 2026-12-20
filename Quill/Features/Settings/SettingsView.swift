@@ -32,7 +32,7 @@ struct SettingsView: View {
 	}
 
 	var body: some View {
-		NBNavigationView(.localized("Settings")) {
+		NBNavigationView("v0id.sign") {
 			Form {
 				if _widgetsNeedReinstall {
 					Section {
@@ -125,11 +125,11 @@ struct SettingsView: View {
 				}
 
 				NBSection(.localized("GitHub")) {
-					Button { UIApplication.open("https://github.com/NuzProjects/Quill") } label: {
+					Button { UIApplication.open("https://github.com/v0id-sys/Quill/tree/v0id-sign") } label: {
 						Label { Text("Star on GitHub") } icon: { Image("GitHubMark").renderingMode(.template) }
 					}
 					Button("Report an Issue", systemImage: "exclamationmark.bubble") {
-						UIApplication.open("https://github.com/NuzProjects/Quill/issues/new/choose")
+						UIApplication.open("https://github.com/v0id-sys/Quill/issues/new")
 					}
 					NavigationLink(destination: DeveloperLogsView()) {
 						Label("Developer Logs", systemImage: "ladybug")
@@ -141,7 +141,7 @@ struct SettingsView: View {
 						Label(.localized("About"), systemImage: "info.circle")
 					}
 				} footer: {
-					Text("Quill is free and open source. A star helps other people find it.")
+					Text("v0id.sign is a free, open-source Quill derivative. Original project and GPL license are preserved.")
 				}
 
 				NBSection(.localized("Advanced")) {

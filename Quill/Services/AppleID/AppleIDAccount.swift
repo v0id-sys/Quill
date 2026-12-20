@@ -31,11 +31,13 @@ private struct AppleIDRecord: Codable {
 enum AppleIDAccountError: LocalizedError {
 	case missingAccount
 	case certificateGone
+	case invalidProfile
 
 	var errorDescription: String? {
 		switch self {
 		case .missingAccount: .localized("This Apple ID's sign-in details are missing. Delete it and sign in again in Settings → Certificates.")
 		case .certificateGone: .localized("The certificate for this Apple ID was revoked, possibly by another signing tool. Delete it and sign in again to make a new one.")
+		case .invalidProfile: "Apple returned a profile that does not match this device, identity or application, or has expired. No IPA was signed."
 		}
 	}
 }
@@ -174,22 +176,13 @@ enum AppleIDAccount {
 		try await services.registerDevice(udid: udid, name: deviceName)
 
 		let keys = try SigningKeyPair()
-		let request = try keys.certificateRequest(commonName: "Feather")
-		let certificate: Data
-		do {
-			certificate = try await services.createCertificate(csr: request)
-		} catch {
-			let existing = try await services.certificates()
-			guard !existing.isEmpty else { throw error }
-			guard await confirmRevoke(existing.count) else { throw GrandSlamError.cancelled }
-			for item in existing {
-				try await services.revokeCertificate(id: item.id)
-			}
-			certificate = try await services.createCertificate(csr: request)
-		}
+		let request = try keys.certificateRequest(commonName: "v0id.sign")
+		// Never revoke another signer's certificate as a side effect of an authentication or network failure.
+		// A new Apple-issued identity is requested; Apple's error is surfaced if the account has no slots.
+		let certificate = try await services.createCertificate(csr: request)
 
 		let p12Password = UUID().uuidString
-		let p12 = try keys.pkcs12(certificate: certificate, password: p12Password, name: "Feather (\(appleID))")
+		let p12 = try keys.pkcs12(certificate: certificate, password: p12Password, name: "v0id.sign (\(appleID))")
 		guard let serial = SigningCertificateInfo.serialNumber(of: certificate) else { throw AppleIDCryptoError.failed("serial") }
 		// The signing certificate itself is valid for a year, but the provisioning profile Apple hands out is what
 		// actually limits an app (7 days on a free account). Start from the shorter window; each signing then
@@ -258,7 +251,7 @@ enum AppleIDAccount {
 
 		let deviceName = await MainActor.run { UIDevice.current.name }
 		// The UDID saved at sign-in is only a fallback: this device may not be the one that signed in.
-		try? await services.registerDevice(udid: knownUDID?.value ?? record.udid, name: deviceName)
+		try await services.registerDevice(udid: knownUDID?.value ?? record.udid, name: deviceName)
 		let (bundleID, created) = try await services.bundleID(identifier, name: String(name.prefix(60)))
 		AppIDUsage.record(identifier, teamID: record.teamID, created: created)
 		guard let certificate = try await services.certificates().first(where: { $0.serialNumber == record.serialNumber }) else {
@@ -270,12 +263,22 @@ enum AppleIDAccount {
 		}
 		let devices = try await services.deviceIDs()
 		let profile = try await services.profile(bundleID: bundleID, certificateID: certificate.id, deviceIDs: devices)
-		if let profileExpiry = profileExpiration(of: profile) {
-			await MainActor.run {
-				cert.expiration = profileExpiry
-				Storage.shared.saveContext()
-				CertificateExpiry.refresh()
-			}
+		let expectedUDID = knownUDID?.value ?? record.udid
+		guard let plist = profilePropertyList(profile),
+			let profileExpiry = plist["ExpirationDate"] as? Date, profileExpiry > Date(),
+			let teams = plist["TeamIdentifier"] as? [String], teams.contains(record.teamID),
+			let provisionedDevices = plist["ProvisionedDevices"] as? [String],
+			provisionedDevices.contains(where: { $0.caseInsensitiveCompare(expectedUDID) == .orderedSame }),
+			let entitlements = plist["Entitlements"] as? [String: Any],
+			let profileIdentifier = entitlements["application-identifier"] as? String,
+			profileIdentifier.hasSuffix("." + identifier),
+			let certificates = plist["DeveloperCertificates"] as? [Data],
+			certificates.contains(where: { SigningCertificateInfo.serialNumber(of: $0) == record.serialNumber })
+		else { throw AppleIDAccountError.invalidProfile }
+		await MainActor.run {
+			cert.expiration = profileExpiry
+			Storage.shared.saveContext()
+			CertificateExpiry.refresh()
 		}
 		return Provisioned(bundleIdentifier: identifier, profile: profile)
 	}
@@ -283,12 +286,16 @@ enum AppleIDAccount {
 
 /// The ExpirationDate inside a provisioning profile (a signed plist), which is when apps signed with it stop launching.
 func profileExpiration(of profile: Data) -> Date? {
+	profilePropertyList(profile)?["ExpirationDate"] as? Date
+}
+
+private func profilePropertyList(_ profile: Data) -> [String: Any]? {
 	guard
 		let start = profile.range(of: Data("<?xml".utf8)),
 		let end = profile.range(of: Data("</plist>".utf8), in: start.lowerBound..<profile.endIndex),
 		let plist = try? PropertyListSerialization.propertyList(from: profile[start.lowerBound..<end.upperBound], options: [], format: nil) as? [String: Any]
 	else { return nil }
-	return plist["ExpirationDate"] as? Date
+	return plist
 }
 
 /// Free Apple IDs can register 10 new App IDs per rolling 7 days. Quill can't ask Apple

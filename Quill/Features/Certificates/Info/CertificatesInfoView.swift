@@ -29,7 +29,7 @@ struct CertificatesInfoView: View {
 					}
 					Section {
 						if let expiration = cert.expiration {
-							_info(.localized("Certificate Expires"), description: expiration.expirationInfo().formatted)
+							_info("Last profile expiry", description: expiration.expirationInfo().formatted)
 						}
 						_info(.localized("Signed Apps Last"), description: String.localized("7 days"))
 						_info(.localized("Revoked"), description: cert.revoked ? "✓" : "✗")
@@ -43,6 +43,8 @@ struct CertificatesInfoView: View {
 					_entitlementsSection(data: data)
 					_miscSection(data: data)
 				}
+
+				VoidCertificateExportSection(cert: cert)
 
 				Section {
 					Button(.localized("Open in Files"), systemImage: "folder") {
@@ -129,6 +131,108 @@ extension CertificatesInfoView {
 				Text(key)
 					.foregroundStyle(Color(uiColor: .secondaryLabel))
 					.copyableText(key)
+			}
+		}
+	}
+}
+
+ 
+/// Export only by a deliberate on-device action. Never send signing material to a web endpoint.
+struct VoidCertificateExportSection: View {
+	@ObservedObject var cert: CertificatePair
+	@State private var showPassword = false
+	@State private var bundleID = ""
+	@State private var working = false
+	@State private var generatedProfile: URL?
+	@State private var generatedIdentifier: String?
+	@State private var errorMessage: String?
+
+	var body: some View {
+		Section {
+			if let url = Storage.shared.getFile(.certificate, from: cert) {
+				ShareLink(item: url) {
+					Label("Export certificate (.p12)", systemImage: "square.and.arrow.up")
+				}
+				if let password = cert.password, !password.isEmpty {
+					DisclosureGroup("Certificate password", isExpanded: $showPassword) {
+						Text(password)
+							.font(.system(.footnote, design: .monospaced))
+							.textSelection(.enabled)
+							.privacySensitive()
+					}
+				}
+			}
+			if let profile = Storage.shared.getFile(.provision, from: cert) {
+				ShareLink(item: profile) {
+					Label("Export existing provisioning profile", systemImage: "doc.badge.arrow.up")
+				}
+			}
+		} header: {
+			Text("Private signing files")
+		} footer: {
+			Text("The P12 contains your private key. Save it in a private location and never post it or its password online. LiveContainer must be signed by the same identity before importing its P12.")
+		}
+
+		if AppleIDAccount.isAppleID(cert) {
+			Section {
+				TextField("App bundle identifier", text: $bundleID)
+					.textInputAutocapitalization(.never)
+					.autocorrectionDisabled()
+				Button {
+					generateProfile()
+				} label: {
+					HStack {
+						Label("Request Apple development profile", systemImage: "doc.badge.plus")
+						if working { Spacer(); ProgressView() }
+					}
+				}
+				.disabled(working || cert.revoked || !validBundleID)
+				if let identifier = generatedIdentifier {
+					LabeledContent("Issued for", value: identifier)
+						.font(.footnote)
+						.textSelection(.enabled)
+				}
+				if let profile = generatedProfile {
+					ShareLink(item: profile) {
+						Label("Export issued .mobileprovision", systemImage: "square.and.arrow.up")
+					}
+				}
+				if let errorMessage {
+					Text(errorMessage).font(.footnote).foregroundStyle(.secondary)
+				}
+			} header: {
+				Text("Developer provisioning")
+			} footer: {
+				Text("Apple issues an app-specific profile for registered devices. Creating a new identifier can use one of your account's App IDs. Free profiles normally expire after seven days; a profile is not a universal signing certificate.")
+			}
+		}
+	}
+
+	private var validBundleID: Bool {
+		bundleID.count <= 200 && bundleID.range(of: "^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$", options: .regularExpression) != nil
+	}
+
+	@MainActor
+	private func generateProfile() {
+		guard validBundleID, !working else { return }
+		let identifier = bundleID
+		working = true
+		errorMessage = nil
+		generatedIdentifier = nil
+		if let old = generatedProfile { try? FileManager.default.removeItem(at: old.deletingLastPathComponent()) }
+		generatedProfile = nil
+		Task { @MainActor in
+			defer { working = false }
+			do {
+				let issued = try await AppleIDAccount.provision(cert, bundleIdentifier: identifier)
+				let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+				try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+				let file = folder.appendingPathComponent("development.mobileprovision")
+				try issued.profile.write(to: file, options: [.atomic, .completeFileProtection])
+				generatedIdentifier = issued.bundleIdentifier
+				generatedProfile = file
+			} catch {
+				errorMessage = error.localizedDescription
 			}
 		}
 	}

@@ -28,6 +28,7 @@ struct CertificateOverviewDetailView: View {
 			}
 
 			_appsSection()
+			VoidCertificateExportSection(cert: cert)
 			_actionsSection()
 		}
 		.onAppear {
@@ -240,6 +241,7 @@ extension CertificateOverviewDetailView {
 					UINotificationFeedbackGenerator().notificationOccurred(.success)
 				}
 			}
+			if !AppleIDAccount.isAppleID(cert) {
 			Button {
 				_checkRevocation()
 			} label: {
@@ -248,6 +250,7 @@ extension CertificateOverviewDetailView {
 					Spacer()
 					if _isCheckingRevocation { ProgressView() }
 				}
+			}
 			}
 			if let directory = Storage.shared.getUuidDirectory(for: cert), let shared = directory.toSharedDocumentsURL() {
 				Button(.localized("Open in Files"), systemImage: "folder") {
